@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.cache/
+.gstack/
+
+# Unused original trophy PNG textures (15MB) — app uses optimized webp in textures-opt/
+/public/trophy/textures/

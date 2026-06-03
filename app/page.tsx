@@ -1,65 +1,151 @@
-import Image from "next/image";
+import Link from 'next/link';
+import LiveTicker from '@/components/LiveTicker';
+import HeroSection from '@/components/HeroSection';
+import MatchCard from '@/components/MatchCard';
+import { HomeCountdown, HomeTrivia } from '@/components/HomeClientWidgets';
+import { Match } from '@/lib/types';
 
-export default function Home() {
+const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? 'http://localhost:3000';
+
+async function getTodayMatches(): Promise<Match[]> {
+  try {
+    const res  = await fetch(`${BASE}/api/scoreboard`, { cache: 'no-store' });
+    const data = await res.json();
+    return data.matches ?? [];
+  } catch { return []; }
+}
+
+async function getUpcomingMatches(): Promise<{ today: Match[]; next: Match[] }> {
+  try {
+    const res  = await fetch(`${BASE}/api/schedule`, { next: { revalidate: 60 } });
+    const data = await res.json();
+    const all: Match[] = (data.matches ?? []).filter((m: Match) => !m.isFinished);
+    // Group by day
+    const days: Map<string, Match[]> = new Map();
+    for (const m of all) {
+      if (!days.has(m.istDayKey)) days.set(m.istDayKey, []);
+      days.get(m.istDayKey)!.push(m);
+    }
+    const keys   = [...days.keys()].sort();
+    const today  = keys[0] ? days.get(keys[0])! : [];
+    const next   = keys.slice(1, 3).flatMap(k => days.get(k)!).slice(0, 6);
+    return { today, next };
+  } catch { return { today: [], next: [] }; }
+}
+
+const QUICK_LINKS = [
+  { href: '/schedule',  emoji: '📅', label: 'Schedule',  sub: '104 · IST',       color: 'rgba(245,200,66,0.1)' },
+  { href: '/standings', emoji: '📊', label: 'Standings', sub: 'Group tables',    color: 'rgba(59,130,246,0.1)' },
+  { href: '/bracket',   emoji: '🏆', label: 'Bracket',   sub: 'Knockout',        color: 'rgba(168,85,247,0.1)' },
+  { href: '/teams',     emoji: '🌍', label: '48 Teams',  sub: 'All nations',     color: 'rgba(34,197,94,0.1)'  },
+  { href: '/leaders',   emoji: '⚽', label: 'Leaders',   sub: 'Top scorers',     color: 'rgba(239,68,68,0.1)'  },
+];
+
+function SectionHeader({ title, count, href }: { title: string; count?: number; href?: string }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, letterSpacing: '-0.01em', display: 'flex', alignItems: 'center', gap: 8 }}>
+        {title}
+        {count != null && (
+          <span style={{ fontSize: '0.7rem', color: 'var(--muted)', fontWeight: 500, background: 'rgba(255,255,255,0.06)', padding: '1px 8px', borderRadius: 999 }}>
+            {count}
+          </span>
+        )}
+      </h2>
+      {href && <Link href={href} style={{ fontSize: '0.78rem', color: 'var(--gold)', fontWeight: 600, textDecoration: 'none' }}>See all →</Link>}
+    </div>
+  );
+}
+
+export default async function Home() {
+  const [todayLive, { today: upcoming, next: nextDays }] = await Promise.all([
+    getTodayMatches(),
+    getUpcomingMatches(),
+  ]);
+
+  const hasLive    = todayLive.some(m => m.isLive);
+  const showToday  = upcoming.length > 0;
+  const showLive   = hasLive;
+
+  return (
+    <div>
+      <LiveTicker />
+      <HeroSection />
+
+      <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 16px' }}>
+
+        {/* World Cup countdown */}
+        <div style={{ paddingTop: 20 }}>
+          <HomeCountdown />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Quick nav */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, marginBottom: 28 }}
+          className="grid-cols-5 max-[500px]:grid-cols-3">
+          {QUICK_LINKS.map(({ href, emoji, label, sub, color }) => (
+            <Link key={href} href={href} className="card-hover"
+              style={{
+                padding: '12px 8px', display: 'flex', flexDirection: 'column',
+                alignItems: 'center', gap: 5, textAlign: 'center',
+                textDecoration: 'none', color: 'inherit',
+                background: color, borderRadius: 12,
+                border: '1px solid rgba(255,255,255,0.07)',
+              }}>
+              <span style={{ fontSize: '1.4rem', lineHeight: 1 }}>{emoji}</span>
+              <span style={{ fontWeight: 700, fontSize: '0.78rem' }}>{label}</span>
+              <span style={{ fontSize: '0.6rem', color: 'var(--muted)' }}>{sub}</span>
+            </Link>
+          ))}
         </div>
-      </main>
+
+        {/* Live now */}
+        {showLive && (
+          <section style={{ marginBottom: 28 }}>
+            <SectionHeader title="🔴 Live Now" count={todayLive.filter(m => m.isLive).length} href="/schedule" />
+            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
+              {todayLive.filter(m => m.isLive).map(m => <MatchCard key={m.id} match={m} />)}
+            </div>
+          </section>
+        )}
+
+        {/* Today / upcoming day */}
+        {showToday && (
+          <section style={{ marginBottom: 28 }}>
+            <SectionHeader title={`📅 ${upcoming[0]?.istDate ?? 'Upcoming'}`} count={upcoming.length} href="/schedule" />
+            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
+              {upcoming.map(m => <MatchCard key={m.id} match={m} />)}
+            </div>
+          </section>
+        )}
+
+        {/* Next day */}
+        {nextDays.length > 0 && (
+          <section style={{ marginBottom: 28 }}>
+            <SectionHeader title="Next Up" count={nextDays.length} href="/schedule" />
+            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))' }}>
+              {nextDays.map(m => <MatchCard key={m.id} match={m} />)}
+            </div>
+          </section>
+        )}
+
+        {/* Full empty state */}
+        {!showToday && !showLive && nextDays.length === 0 && (
+          <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--muted)' }}>
+            <p style={{ fontSize: '2rem', marginBottom: 10 }}>⚽</p>
+            <p style={{ marginBottom: 8 }}>Tournament starts <strong style={{ color: 'var(--gold)' }}>11 June 2026</strong></p>
+            <Link href="/schedule" style={{ color: 'var(--gold)', fontWeight: 600, fontSize: '0.88rem', textDecoration: 'none' }}>View full schedule →</Link>
+          </div>
+        )}
+
+        {/* Trivia section */}
+        <section style={{ marginBottom: 32 }}>
+          <SectionHeader title="⚽ Football Trivia" />
+          <div className="glass" style={{ padding: '18px 18px 16px', maxWidth: 520 }}>
+            <HomeTrivia />
+          </div>
+        </section>
+
+      </div>
     </div>
   );
 }

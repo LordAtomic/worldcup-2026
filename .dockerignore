@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.cache
+npm-debug.log*
+README.md
+.env*.local
+.vscode
+.idea
+# Unused original trophy PNG textures (app uses textures-opt/*.webp)
+public/trophy/textures
+scripts
